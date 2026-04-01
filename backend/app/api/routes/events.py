@@ -1,11 +1,12 @@
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models.nextflow_event import NextflowEvent
-from app.schemas.event import NextflowEventCreate, NextflowEventResponse
+from app.schemas.event import NextflowEventResponse
+from app.services.nextflow_processor import process_nextflow_event
 
 router = APIRouter()
 
@@ -15,23 +16,25 @@ router = APIRouter()
     response_model=NextflowEventResponse,
     status_code=201
 )
-def ingest_nextflow_event(
-    payload: NextflowEventCreate,
+async def ingest_nextflow_event(
+    request: Request,
     db: Session = Depends(get_db)
 ):
-    payload_dict = payload.model_dump()
+    payload = await request.json()
 
     event_row = NextflowEvent(
-        run_id=payload_dict.get("runId"),
-        run_name=payload_dict.get("runName"),
-        event_type=payload_dict.get("event"),
-        utc_time=payload_dict.get("utcTime"),
-        payload=payload_dict
+        run_id=payload.get("runId"),
+        run_name=payload.get("runName"),
+        event_type=payload.get("event"),
+        utc_time=payload.get("utcTime"),
+        payload=payload
     )
 
     db.add(event_row)
     db.commit()
     db.refresh(event_row)
+
+    process_nextflow_event(payload, db)
 
     return event_row
 
