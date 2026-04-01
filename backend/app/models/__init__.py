@@ -1,0 +1,1 @@
+from app.models.nextflow_event import NextflowEvent
